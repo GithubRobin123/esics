@@ -14,7 +14,7 @@
 
 import PDFDocument from 'pdfkit';
 import { INVOICE_SUPPLIER, INVOICE_BANK, numberToWordsINR } from './invoiceConstants';
-import { INVOICE_SIGNATURE_PNG, INVOICE_SIGNATURE_SIZE } from './invoiceSignature';
+import { INVOICE_STAMP_PNG, INVOICE_STAMP_SIZE } from './invoiceStamp';
 
 export interface PdfInvoice {
   invoice_no: string;
@@ -331,8 +331,8 @@ function buildBodyRows(doc: Doc, inv: PdfInvoice): BodyRow[] {
 // ─── Footer (inside the frame, below the Total row) ──────────────────────────
 
 const FOOT_LINE = 11;
-const SIGN_H = 80;                   // tall enough for the signature image between the two labels
-const SIGN_IMG_H = 46;               // printed height of the signature image
+const SIGN_H = 86;                   // signature box: the stamp, then "Authorised Signatory"
+const STAMP_H = 64;                  // printed height of the box stamp
 export const DECLARATION =
   'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.';
 
@@ -440,12 +440,10 @@ function drawFooter(doc: Doc, inv: PdfInvoice, top: number): number {
   const sw = W - SIGN_SPLIT;
   hline(doc, sx, MX + W, y);
   vline(doc, sx, y, y + SIGN_H);
-  put(doc, `for ${INVOICE_SUPPLIER.name}`, sx + PAD, y + PAD, sw - PAD * 2, 'Helvetica-Bold', 8.5, 'right');
-
-  // Signature, right-aligned like the labels, sitting just above "Authorised Signatory"
-  const imgW = SIGN_IMG_H * INVOICE_SIGNATURE_SIZE.width / INVOICE_SIGNATURE_SIZE.height;
-  doc.image(INVOICE_SIGNATURE_PNG, MX + W - PAD - 4 - imgW, y + SIGN_H - 16 - SIGN_IMG_H,
-    { width: imgW, height: SIGN_IMG_H });
+  // Box stamp ("For EDI MANIFEST SOLUTIONS", signature, "Proprietor"), right-aligned
+  // like the label under it. It carries the company line, so that isn't typed separately.
+  const stampW = STAMP_H * INVOICE_STAMP_SIZE.width / INVOICE_STAMP_SIZE.height;
+  doc.image(INVOICE_STAMP_PNG, MX + W - PAD - stampW, y + 5, { width: stampW, height: STAMP_H });
 
   put(doc, 'Authorised Signatory', sx + PAD, y + SIGN_H - 14, sw - PAD * 2, 'Helvetica', 8, 'right');
 

@@ -12,7 +12,7 @@
 
 import ExcelJS from 'exceljs';
 import { INVOICE_SUPPLIER, numberToWordsINR } from './invoiceConstants';
-import { INVOICE_SIGNATURE_BASE64, INVOICE_SIGNATURE_SIZE } from './invoiceSignature';
+import { INVOICE_STAMP_BASE64, INVOICE_STAMP_SIZE } from './invoiceStamp';
 import { ledgerLines, totalQuantity, bankLines, DECLARATION } from './taxInvoicePdf';
 import type { PdfInvoice } from './taxInvoicePdf';
 
@@ -123,6 +123,32 @@ export async function renderInvoiceExcel(inv: PdfInvoice): Promise<Buffer> {
   };
 
   const height = (row: number, h: number) => { ws.getRow(row).height = h; };
+
+  /**
+   * Places the box stamp right-aligned in the signature box (C:F), from the
+   * box's top row down to just above "Authorised Signatory". Anchored by exact
+   * EMU offsets (9525 per px) because ExcelJS mis-scales fractional columns;
+   * column pixels follow Excel's width * 7 + 5 for the default 11pt font.
+   */
+  const addStamp = (topRow: number) => {
+    const EMU = 9525;
+    const stampH = 80;
+    const stampW = Math.round(stampH * INVOICE_STAMP_SIZE.width / INVOICE_STAMP_SIZE.height);
+    const colPx = (c: number) => Math.round((ws.getColumn(c).width ?? 9) * 7 + 5);
+
+    let left = -6 - stampW;              // px from the box's left edge, 6px in from the right
+    for (let c = C_QTY; c <= LAST_COL; c++) left += colPx(c);
+    let col = C_QTY;
+    while (left >= colPx(col)) { left -= colPx(col); col++; }
+
+    // ExcelJS reads native* anchor fields, but its typings only declare col/row.
+    const tl = { nativeCol: col - 1, nativeColOff: Math.round(left * EMU), nativeRow: topRow - 1, nativeRowOff: 4 * EMU };
+    ws.addImage(wb.addImage({ base64: INVOICE_STAMP_BASE64, extension: 'png' }), {
+      tl: tl as unknown as { col: number; row: number },
+      ext: { width: stampW, height: stampH },
+      editAs: 'oneCell',
+    });
+  };
 
   let r = 1;
 
@@ -318,28 +344,19 @@ export async function renderInvoiceExcel(inv: PdfInvoice): Promise<Buffer> {
   }
   r++;
 
-  // ─── Declaration (A:B) + signature box (C:F) ───────────────────────────────
+  // ─── Declaration (A:B) + signature box with the stamp (C:F) ────────────────
   const signTop = r;
   write(r, C_SL, 'Declaration', { size: 8 }, C_DESC);
-  write(r, C_QTY, `for ${INVOICE_SUPPLIER.name}`, { bold: true, size: 8.5, h: 'right' }, LAST_COL);
-  height(r, 14);
+  height(r, 18);
   r++;
   write(r, C_SL, DECLARATION, { size: 8, wrap: true, v: 'top' }, C_DESC, r + 1);
-  height(r, 22);
-  height(r + 1, 22);
-
-  // Signature over these two rows, in column F (~117px wide) so it sits
-  // right-aligned like the labels. Anchor rows/cols are 0-based.
-  const signImgH = 54;
-  ws.addImage(wb.addImage({ base64: INVOICE_SIGNATURE_BASE64, extension: 'png' }), {
-    tl: { col: C_AMT - 1, row: r - 1 + 0.1 },
-    ext: { width: Math.round(signImgH * INVOICE_SIGNATURE_SIZE.width / INVOICE_SIGNATURE_SIZE.height), height: signImgH },
-    editAs: 'oneCell',
-  });
+  height(r, 24);
+  height(r + 1, 24);
   r += 2;
   write(r, C_QTY, 'Authorised Signatory', { size: 8, h: 'right', v: 'bottom' }, LAST_COL);
   height(r, 18);
   outline(signTop, C_QTY, r, LAST_COL);
+  addStamp(signTop);
 
   // ─── Outer frame, drawn last so its heavier edge wins ──────────────────────
   outline(frameTop, C_SL, r, LAST_COL, MEDIUM);

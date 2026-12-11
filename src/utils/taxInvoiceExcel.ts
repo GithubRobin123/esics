@@ -12,6 +12,7 @@
 
 import ExcelJS from 'exceljs';
 import { INVOICE_SUPPLIER, numberToWordsINR } from './invoiceConstants';
+import { INVOICE_SIGNATURE_BASE64, INVOICE_SIGNATURE_SIZE } from './invoiceSignature';
 import { ledgerLines, totalQuantity, bankLines, DECLARATION } from './taxInvoicePdf';
 import type { PdfInvoice } from './taxInvoicePdf';
 
@@ -324,8 +325,17 @@ export async function renderInvoiceExcel(inv: PdfInvoice): Promise<Buffer> {
   height(r, 14);
   r++;
   write(r, C_SL, DECLARATION, { size: 8, wrap: true, v: 'top' }, C_DESC, r + 1);
-  height(r, 14);
-  height(r + 1, 14);
+  height(r, 22);
+  height(r + 1, 22);
+
+  // Signature over these two rows, in column F (~117px wide) so it sits
+  // right-aligned like the labels. Anchor rows/cols are 0-based.
+  const signImgH = 54;
+  ws.addImage(wb.addImage({ base64: INVOICE_SIGNATURE_BASE64, extension: 'png' }), {
+    tl: { col: C_AMT - 1, row: r - 1 + 0.1 },
+    ext: { width: Math.round(signImgH * INVOICE_SIGNATURE_SIZE.width / INVOICE_SIGNATURE_SIZE.height), height: signImgH },
+    editAs: 'oneCell',
+  });
   r += 2;
   write(r, C_QTY, 'Authorised Signatory', { size: 8, h: 'right', v: 'bottom' }, LAST_COL);
   height(r, 18);

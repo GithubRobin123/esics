@@ -14,6 +14,7 @@
 
 import PDFDocument from 'pdfkit';
 import { INVOICE_SUPPLIER, INVOICE_BANK, numberToWordsINR } from './invoiceConstants';
+import { INVOICE_SIGNATURE_PNG, INVOICE_SIGNATURE_SIZE } from './invoiceSignature';
 
 export interface PdfInvoice {
   invoice_no: string;
@@ -330,7 +331,8 @@ function buildBodyRows(doc: Doc, inv: PdfInvoice): BodyRow[] {
 // ─── Footer (inside the frame, below the Total row) ──────────────────────────
 
 const FOOT_LINE = 11;
-const SIGN_H = 64;
+const SIGN_H = 80;                   // tall enough for the signature image between the two labels
+const SIGN_IMG_H = 46;               // printed height of the signature image
 export const DECLARATION =
   'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.';
 
@@ -439,6 +441,12 @@ function drawFooter(doc: Doc, inv: PdfInvoice, top: number): number {
   hline(doc, sx, MX + W, y);
   vline(doc, sx, y, y + SIGN_H);
   put(doc, `for ${INVOICE_SUPPLIER.name}`, sx + PAD, y + PAD, sw - PAD * 2, 'Helvetica-Bold', 8.5, 'right');
+
+  // Signature, right-aligned like the labels, sitting just above "Authorised Signatory"
+  const imgW = SIGN_IMG_H * INVOICE_SIGNATURE_SIZE.width / INVOICE_SIGNATURE_SIZE.height;
+  doc.image(INVOICE_SIGNATURE_PNG, MX + W - PAD - 4 - imgW, y + SIGN_H - 16 - SIGN_IMG_H,
+    { width: imgW, height: SIGN_IMG_H });
+
   put(doc, 'Authorised Signatory', sx + PAD, y + SIGN_H - 14, sw - PAD * 2, 'Helvetica', 8, 'right');
 
   return y + SIGN_H;
